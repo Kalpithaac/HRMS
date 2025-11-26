@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pydantic
+langchain
+langchain-core
+langchain-openai
+langchain-mcp-adapters
+langgraph
+langgraph-prebuilt
+python-dotenv
+httpx
+PyJWT
+mcp
