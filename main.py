@@ -566,6 +566,8 @@ async def lifespan(app: FastAPI):
     await chat_service.cleanup()
 
 app = FastAPI(
+    docs_url="/docs",
+    redoc_url="/redoc",
     title="HRMS Chat API",
     version="3.0.0",
     lifespan=lifespan
@@ -590,6 +592,13 @@ async def get_auth_token(credentials: HTTPAuthorizationCredentials = Depends(sec
         raise HTTPException(status_code=401, detail="Authorization header is required")
     
     return credentials.credentials
+@app.get("/")
+async def root():
+    return {
+        "message": "HRMS MCP Server API",
+        "status": "running",
+        "docs": "/docs"
+    }
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat_endpoint(request: ChatRequest, auth_token: str = Depends(get_auth_token)):
