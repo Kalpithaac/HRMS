@@ -231,6 +231,53 @@ class HRMSAPIClient:
                 "error": str(e),
                 "message": f"Failed to apply leave: {str(e)}"
             }
+    async def get_regularizations(self, params: dict):
+        try:
+            resp = await self.client.get(
+                f"{self.base_url}/api/attendance/regularizations",
+                params=params,
+                headers=self._get_headers()
+
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if isinstance(data, list):
+                return {"items": data, "totalCount": len(data)}
+            return data
+        except Exception as e:
+            return {"error": str(e)}
+    async def get_pending_attendances(self, params: dict):
+        try:
+            resp = await self.client.get(
+                f"{self.base_url}/api/attendance/regularizations/my/pending-attendances",
+                params=params,
+                headers=self._get_headers()
+
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if isinstance(data, list):
+                return {"items": data, "totalCount": len(data)}
+            return data
+        except Exception as e:
+            return {"error": str(e)}
+    async def approve_regularizations(self, ids: list, approve: bool, comments: str):
+        try:
+            payload = {
+                "regularizationIds": ids,
+                "approve": approve,
+                "reviewerComments": comments
+            }
+            resp = await self.client.post(
+                f"{self.base_url}/api/attendance/regularizations/review/bulk",
+                json=payload,
+                headers=self._get_headers()
+
+            )
+            resp.raise_for_status()
+            return {"success": True, "processed_ids": ids}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
 
 # Initialize FastMCP server and API client
 mcp = FastMCP("hrms-management")
@@ -509,7 +556,7 @@ async def apply_leave(
         "emergencyContact": emergency_contact
     }
     
-    logger.info(f"📤 Sending leave application for empId={emp_id}")
+    logger.info(f"Sending leave application for empId={emp_id}")
     logger.info(f"Full Payload: {json.dumps(leave_data, indent=2)}")
     
     result = await api_client.apply_leave(leave_data)
@@ -520,6 +567,73 @@ async def apply_leave(
         logger.error(f" Leave application failed for empId={emp_id}: {result.get('error')}")
     
     return result
+@mcp.tool()
+async def get_regularizations(
+    page: int = 1,
+    page_size: int = 10,
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    search: Optional[str] = None,
+    status: Optional[str] = None,
+    department_id: Optional[int] = None,
+    designation_id: Optional[int] = None,
+    user_id: Optional[int] = None,
+    regularization_id: Optional[int] = None,
+    sort_by: Optional[str] = None,
+    sort_dir: Optional[str] = None,
+):
+    """Get attendance regularizations."""
+    params = {
+        "Page": page,
+        "PageSize": page_size,
+        "Month": month,
+        "Year": year,
+        "Search": search,
+        "Status": status,
+        "DepartmentId": department_id,
+        "DesignationId": designation_id,
+        "UserId": user_id,
+        "RegularizationId": regularization_id,
+        "SortBy": sort_by,
+        "SortDir": sort_dir,
+    }
+    params = {k: v for k, v in params.items() if v is not None}
+    return await api_client.get_regularizations(params)
+
+
+@mcp.tool()
+async def get_pending_attendances(
+    page: int = 1,
+    page_size: int = 10,
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    user_id: Optional[int] = None,
+):
+    """Get my pending attendance regularizations."""
+    params = {
+        "Page": page,
+        "PageSize": page_size,
+        "Month": month,
+        "Year": year,
+        "UserId": user_id,
+        "Status": "Pending",
+    }
+    params = {k: v for k, v in params.items() if v is not None}
+    return await api_client.get_pending_attendances(params)
+
+
+@mcp.tool()
+async def approve_regularizations(
+    regularization_ids: List[int],
+    approve: bool = True,
+    reviewer_comments: str = "Reviewed via Assistant",
+):
+    """Approve or Reject regularization entries."""
+    return await api_client.approve_regularizations(
+        ids=regularization_ids,
+        approve=approve,
+        comments=reviewer_comments
+    )
 
 if __name__ == "__main__":
     logger.info(" Starting HRMS MCP Server...")
